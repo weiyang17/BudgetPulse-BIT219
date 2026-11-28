@@ -290,6 +290,7 @@ class BudgetViewModel(
             executeAdvisorRequest(
                 userPrompt = trimmedPrompt,
                 snapshotData = snapshotData,
+                includeUserFinancialData = includeUserFinancialData,
             )
         }
     }
@@ -310,6 +311,7 @@ class BudgetViewModel(
             executeAdvisorRequest(
                 userPrompt = pending.userPrompt,
                 snapshotData = snapshotData,
+                includeUserFinancialData = pending.includeUserFinancialData,
             )
         }
     }
@@ -317,6 +319,7 @@ class BudgetViewModel(
     private suspend fun executeAdvisorRequest(
         userPrompt: String,
         snapshotData: BuiltFinancialSnapshot?,
+        includeUserFinancialData: Boolean = snapshotData != null,
     ) {
         _advisorNetworkState.value = AdvisorNetworkState.Loading
         try {
@@ -334,10 +337,19 @@ class BudgetViewModel(
             )
             _chatMessages.update { it + advisorMessage }
             _advisorNetworkState.value = AdvisorNetworkState.Success
+            Log.d(
+                "BudgetPulse_Weiyang",
+                "AI Advisor API -> includeSnapshot=$includeUserFinancialData, status=SUCCESS, replyLength=${reply.length}",
+            )
             Log.d(TAG, "AI advisor responded successfully.")
         } catch (cancellationException: CancellationException) {
             throw cancellationException
         } catch (exception: Exception) {
+            Log.e(
+                "BudgetPulse_Weiyang",
+                "AI Advisor API -> includeSnapshot=$includeUserFinancialData, status=ERROR, error=${exception.message}",
+                exception,
+            )
             Log.e(TAG, "Failed to fetch financial advice from network.", exception)
             _advisorNetworkState.value = AdvisorNetworkState.Error(
                 message = mapAdvisorErrorMessage(exception),
@@ -465,7 +477,7 @@ class BudgetViewModel(
             } else {
                 TransactionEntity.TYPE_EXPENSE
             }
-            val entity = TransactionEntity(
+            val tx = TransactionEntity(
                 title = title.trim(),
                 amount = amount,
                 type = normalizedType,
@@ -473,20 +485,28 @@ class BudgetViewModel(
                 dateTimestamp = dateTimestamp,
                 notes = notes.trim(),
             )
-            transactionRepository.insertTransaction(entity)
-            Log.d(TAG, "Inserted transaction: ${entity.title} (${entity.type}, ${entity.amount})")
+            transactionRepository.insertTransaction(tx)
+            Log.d(
+                "BudgetPulse_Weiyang",
+                "Room DB Save -> title=${tx.title}, type=${tx.type}, category=${tx.category}, amount=${tx.amount}",
+            )
+            Log.d(TAG, "Inserted transaction: ${tx.title} (${tx.type}, ${tx.amount})")
         }
     }
 
     fun updateTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
-            val sanitized = transaction.copy(
+            val tx = transaction.copy(
                 title = transaction.title.trim(),
                 category = transaction.category.trim().ifEmpty { TransactionEntity.CATEGORY_OTHER },
                 notes = transaction.notes.trim(),
             )
-            transactionRepository.updateTransaction(sanitized)
-            Log.d(TAG, "Updated transaction id=${sanitized.id}: ${sanitized.title}")
+            transactionRepository.updateTransaction(tx)
+            Log.d(
+                "BudgetPulse_Weiyang",
+                "Room DB Save -> title=${tx.title}, type=${tx.type}, category=${tx.category}, amount=${tx.amount}",
+            )
+            Log.d(TAG, "Updated transaction id=${tx.id}: ${tx.title}")
         }
     }
 
@@ -673,6 +693,36 @@ class BudgetViewModel(
                     )
                 }
                 .sortedByDescending { it.amount }
+        }
+        internal fun calculateNetBalance(transactions: List<TransactionEntity>): Double {
+            val totalIncome = transactions
+                .filter { it.type == TransactionEntity.TYPE_INCOME }
+                .sumOf { it.amount }
+            val totalExpense = transactions
+                .filter { it.type == TransactionEntity.TYPE_EXPENSE }
+                .sumOf { it.amount }
+            return totalIncome - totalExpense
+        }
+
+        internal data class MonthlyBudgetProgress(
+            val usagePercentage: Double,
+            val remainingBudget: Double,
+        )
+
+        internal fun calculateMonthlyBudgetProgress(
+            monthlyExpenses: Double,
+            monthlyBudgetLimit: Double,
+        ): MonthlyBudgetProgress {
+            val usagePercentage = if (monthlyBudgetLimit > 0.0) {
+                (monthlyExpenses / monthlyBudgetLimit) * 100.0
+            } else {
+                0.0
+            }
+            val remainingBudget = monthlyBudgetLimit - monthlyExpenses
+            return MonthlyBudgetProgress(
+                usagePercentage = usagePercentage,
+                remainingBudget = remainingBudget,
+            )
         }
     }
 }
