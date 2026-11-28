@@ -492,14 +492,25 @@ class BudgetViewModel(
 
     fun deleteTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
-            transactionRepository.deleteTransaction(transaction)
-            Log.d(TAG, "Deleted transaction id=${transaction.id}: ${transaction.title}")
+            val tx = transaction
+            transactionRepository.deleteTransaction(tx)
+            Log.d(
+                "BudgetPulse_Melvin",
+                "Room DB Delete -> id=${tx.id}, title=${tx.title}, amount=${tx.amount}",
+            )
+            Log.d(TAG, "Deleted transaction id=${tx.id}: ${tx.title}")
         }
     }
 
     fun setDarkTheme(isDarkTheme: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.updateDarkTheme(isDarkTheme)
+            val currency = userPreferences.value.currencySymbol
+            val isDarkMode = isDarkTheme
+            Log.d(
+                "BudgetPulse_Melvin",
+                "Settings Update -> currency=$currency, isDarkMode=$isDarkMode",
+            )
             Log.d(TAG, "Updated isDarkTheme=$isDarkTheme")
         }
     }
@@ -514,6 +525,12 @@ class BudgetViewModel(
     fun setCurrencySymbol(currencySymbol: String) {
         viewModelScope.launch {
             userPreferencesRepository.updateCurrencySymbol(currencySymbol)
+            val currency = currencySymbol.trim().ifEmpty { UserPreferences.DEFAULT_CURRENCY_SYMBOL }
+            val isDarkMode = userPreferences.value.isDarkTheme
+            Log.d(
+                "BudgetPulse_Melvin",
+                "Settings Update -> currency=$currency, isDarkMode=$isDarkMode",
+            )
             Log.d(TAG, "Updated currencySymbol=$currencySymbol")
         }
     }
