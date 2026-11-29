@@ -6,11 +6,15 @@
         <option name="selectionMode" value="DROPDOWN" />
         <DialogSelection />
       </SelectionState>
-      <SelectionState runConfigName="bottomNavigation_tappingAnalyticsAndSettings_switchesDisplayedScreen()">
+      <SelectionState runConfigName="WeiyangAdvisorAndFormUiTest">
         <option name="selectionMode" value="DROPDOWN" />
         <DialogSelection />
       </SelectionState>
-      <SelectionState runConfigName="settingsScreen_togglingDarkThemeSwitch_updatesCheckedState()">
+      <SelectionState runConfigName="addTransactionForm_blankInput_displaysValidationError()">
+        <option name="selectionMode" value="DROPDOWN" />
+        <DialogSelection />
+      </SelectionState>
+      <SelectionState runConfigName="aiAdvisorScreen_rendersHeaderAndTogglesSnapshotChip()">
         <option name="selectionMode" value="DROPDOWN" />
         <DialogSelection />
       </SelectionState>
